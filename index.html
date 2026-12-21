@@ -208,6 +208,16 @@
         border-color: #C5B358;
         background: rgba(4, 7, 26, 0.98);
       }
+      .elevio-input:-webkit-autofill,
+      .elevio-input:-webkit-autofill:hover,
+      .elevio-input:-webkit-autofill:focus,
+      .elevio-input:-webkit-autofill:active {
+        -webkit-text-fill-color: #FFFFFF !important;
+        -webkit-box-shadow: 0 0 0px 1000px #04071A inset !important;
+        caret-color: #FFFFFF;
+        border: 1px solid rgba(197, 179, 88, 0.45);
+        transition: background-color 5000s ease-in-out 0s;
+      }
       .elevio-label {
         display: block;
         color: #94A3B8;
@@ -1617,7 +1627,7 @@
 
                     <!-- Fallback Notice Box (Shown Only If Network / Ad-Blocker Blocks EmailJS) -->
                     <div id="fallbackMailtoBox" class="hidden p-3.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs text-amber-100 space-y-2">
-                        <p class="font-bold text-amber-300">Your browser blocked automated form transmission.</p>
+                        <p id="fallbackReasonTitle" class="font-bold text-amber-300">Automated form delivery could not complete.</p>
                         <p>Click below to send your pre-filled enquiry directly via your email client, or email <strong class="text-white">future@elevio-ai.com</strong>:</p>
                         <a id="fallbackMailtoLink" href="mailto:future@elevio-ai.com" class="inline-block px-4 py-2 rounded-lg bg-gold-500 text-navy-950 font-extrabold uppercase tracking-wider">Send Pre-Filled Email &rarr;</a>
                     </div>
@@ -2016,8 +2026,8 @@
             btn.innerText = 'SENDING...';
             btn.disabled = true;
 
-            // 1. Primary notification to Elevio team determines user-facing success (10s timeout guard)
-            sendWithTimeout(emailjs.sendForm(EMAILJS_SERVICE_ID, TEMPLATE_ADMIN, form), 10000)
+            // 1. Primary notification to Elevio team determines user-facing success (12s timeout guard)
+            sendWithTimeout(emailjs.sendForm(EMAILJS_SERVICE_ID, TEMPLATE_ADMIN, form, EMAILJS_PUBLIC_KEY), 12000)
                 .then(function() {
                     // Show success immediately once Elevio receives the lead
                     form.style.display = 'none';
@@ -2026,14 +2036,22 @@
                     // 2. Respect EmailJS 1-req/sec rate limit & isolate customer confirmation so it never triggers a false error
                     setTimeout(function() {
                         try {
-                            emailjs.sendForm(EMAILJS_SERVICE_ID, TEMPLATE_USER, form).catch(function(autoErr) {
+                            emailjs.sendForm(EMAILJS_SERVICE_ID, TEMPLATE_USER, form, EMAILJS_PUBLIC_KEY).catch(function(autoErr) {
                                 console.warn('Customer auto-confirmation skipped:', autoErr);
                             });
                         } catch (ign) {}
                     }, 1250);
                 })
                 .catch(function(error) {
-                    console.error('Enquiry transmission error:', error);
+                    console.error('Enquiry transmission error:', error && (error.text || error.message || error));
+                    const titleEl = document.getElementById('fallbackReasonTitle');
+                    if (titleEl) {
+                        if (window.location.protocol === 'file:') {
+                            titleEl.innerText = 'Local file preview detected — live form delivery runs on https://www.elevio-ai.com.';
+                        } else {
+                            titleEl.innerText = 'Automated form delivery could not complete right now.';
+                        }
+                    }
                     fbLink.href = buildFallbackMailto(form);
                     fbBox.classList.remove('hidden');
                     btn.innerText = 'Retry Submission';
